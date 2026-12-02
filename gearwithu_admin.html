@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GearWithU 跨境大货管理中心 | Admin</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      backdrop-filter: blur(10px);
+    }
+    .pulse-ring {
+      animation: pulseRing 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      70% { transform: scale(2.4); opacity: 0; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast 容器 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 登录门禁界面 -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+    <div class="w-full max-w-md glass-card rounded-2xl p-8 shadow-2xl border border-slate-700/80">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+          <i data-lucide="globe-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-white tracking-tight">GearWithU 管理中心</h1>
+          <p class="text-xs text-slate-400">gearwithu.com · 跨境大货与供应链系统</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="login-user" class="block text-xs font-medium text-slate-300 mb-1.5">管理员账号</label>
+          <input id="login-user" type="text" required autocomplete="username" placeholder="请输入账号"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="login-pass" class="block text-xs font-medium text-slate-300 mb-1.5">访问密码</label>
+          <div class="relative">
+            <input id="login-pass" type="password" required autocomplete="current-password" placeholder="请输入密码"
+              class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 pr-10" />
+            <button type="button" id="toggle-pass-btn" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200" title="显示/隐藏密码">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="login-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
+          账号或密码错误，请核对后重试。
+        </div>
+        <button type="submit"
+          class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/30">
+          <i data-lucide="lock-open" class="w-4 h-4"></i>
+          <span>进入管理大屏</span>
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
+        <span>支持每日 JSON 自动同步</span>
+        <span class="text-slate-400">路由: <code class="text-emerald-400">gearwithu.com/admin</code></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主管理后台 -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- 顶部导航栏 -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold text-white">GearWithU 跨境大货管理中心</h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                实时本地持久化
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">数据基线更新：<span id="last-updated-text">2026-12-02 09:20</span> · 汇率参考 1 CNY = 0.2142 CAD</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-ddp-calc" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 text-xs font-medium border border-emerald-500/40 flex items-center gap-1.5 transition">
+            <i data-lucide="calculator" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>DDP 报价与毛利计算器</span>
+          </button>
+          <button id="btn-edit-stats" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span>校准发信基数</span>
+          </button>
+          <button id="btn-sync-json" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition">
+            <i data-lucide="database" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>数据同步 (JSON)</span>
+          </button>
+          <button id="btn-logout" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 text-xs font-medium border border-slate-700 hover:border-rose-500/40 flex items-center gap-1.5 transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>退出</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <!-- 品类筛选器 & 大屏标题 -->
+      <section class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+              <i data-lucide="activity" class="w-5 h-5 text-emerald-400"></i>
+              <span>全球外贸开发漏斗与客户分布大屏</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">支持按品类切换查看触达、回复、冷启动与推进中项目，点击地图坐标可快速定位客户。</p>
+          </div>
+          <!-- 品类切换 Pills -->
+          <div id="category-tabs" class="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800 self-start">
+            <button data-cat="all" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium transition bg-emerald-600 text-white">全部品类 (总计)</button>
+            <button data-cat="tape" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-white">舞台胶带</button>
+            <button data-cat="cable" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-white">麦克风/DMX线</button>
+            <button data-cat="power" class="cat-tab px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-white">澳洲电源电缆</button>
+          </div>
+        </div>
+
+        <!-- 6 大核心指标卡片 -->
+        <div id="kpi-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <!-- 动态渲染 -->
+        </div>
+
+        <!-- 全球矢量地图 + 右侧推进中雷达列表 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 glass-card rounded-2xl p-4 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-white">推进中客户 & 国内供货商全球分布图</span>
+              </div>
+              <div class="flex items-center gap-4 text-[11px] text-slate-300">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>推进中客户 (ING)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>样品/报价中</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>国内核心工厂</span>
+              </div>
+            </div>
+            <div id="map-wrapper" class="relative w-full h-80 sm:h-96 rounded-xl bg-slate-950/90 border border-slate-800/80 overflow-hidden">
+              <svg id="world-map-svg" class="w-full h-full"></svg>
+              <div id="map-tooltip" class="hidden absolute z-20 pointer-events-none max-w-xs bg-slate-900/95 border border-slate-600 rounded-lg px-3 py-2 text-xs shadow-xl"></div>
+              <div id="map-loading" class="absolute inset-0 flex items-center justify-center text-xs text-slate-400">正在加载全球矢量地图...</div>
+            </div>
+          </div>
+
+          <!-- 右侧：当前推进中重点项目速览 -->
+          <div class="glass-card rounded-2xl p-4 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-white flex items-center gap-1.5">
+                <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
+                <span>重点推进中 (ING) 雷达</span>
+              </h3>
+              <span id="ing-badge-count" class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">0 家</span>
+            </div>
+            <div id="ing-radar-list" class="flex-1 space-y-2.5 overflow-y-auto max-h-80 sm:max-h-96 pr-1">
+              <!-- 动态渲染 -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 主模块切换：潜在客户管理 / 供货商管理 -->
+      <section class="glass-card rounded-2xl overflow-hidden">
+        <div class="border-b border-slate-800 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-slate-900/60">
+          <div class="flex items-center gap-2">
+            <button id="tab-prospects" class="main-tab px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-600 text-white transition flex items-center gap-2">
+              <i data-lucide="users" class="w-4 h-4"></i>
+              <span>潜在客户管理 (<span id="count-prospects">0</span>)</span>
+            </button>
+            <button id="tab-suppliers" class="main-tab px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+              <i data-lucide="factory" class="w-4 h-4"></i>
+              <span>供货商管理 (<span id="count-suppliers">0</span>)</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-add-prospect" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新增潜在客户</span>
+            </button>
+            <button id="btn-add-supplier" class="hidden px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium flex items-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新增供货商</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 潜在客户面板 -->
+        <div id="panel-prospects" class="p-4 sm:p-6 space-y-4">
+          <!-- 筛选与排序工具栏 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+              <input id="filter-p-search" type="text" placeholder="搜索公司、联系人、城市..."
+                class="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+            </div>
+            <select id="filter-p-region" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="all">全部区域</option>
+              <option value="北美">北美 (加拿大/美国)</option>
+              <option value="澳新">澳新 (澳洲/新西兰)</option>
+              <option value="欧洲">欧洲</option>
+              <option value="亚太">亚太 (新加坡等)</option>
+            </select>
+            <select id="filter-p-product" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="all">全部产品品类</option>
+              <option value="tape">舞台胶带 (Gaffer)</option>
+              <option value="cable">麦克风/DMX 线材</option>
+              <option value="power">澳洲电源电缆</option>
+            </select>
+            <select id="filter-p-status" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="all">全部状态</option>
+              <option value="ING">推进中 (ING)</option>
+              <option value="样品中">已安排/确认试样</option>
+              <option value="已报价">已报价待回复</option>
+              <option value="冷启动">冷启动跟进中</option>
+              <option value="已拒绝">已拒绝/退订</option>
+            </select>
+            <select id="sort-p-by" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="default">默认排序 (推进优先)</option>
+              <option value="vol_desc">预估单量：高 → 低</option>
+              <option value="vol_asc">预估单量：低 → 高</option>
+              <option value="price_desc">实际单价：高 → 低</option>
+              <option value="region">按区域分组</option>
+            </select>
+          </div>
+
+          <!-- 客户表格 -->
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-900/90 text-slate-400 border-b border-slate-800">
+                  <th class="py-3 px-3 font-medium">客户基本信息 & 简介</th>
+                  <th class="py-3 px-3 font-medium">区域 / 城市</th>
+                  <th class="py-3 px-3 font-medium">联系人</th>
+                  <th class="py-3 px-3 font-medium">需求产品 & 预估单量</th>
+                  <th class="py-3 px-3 font-medium">试样进度</th>
+                  <th class="py-3 px-3 font-medium">报价 / 折扣 / 实际单价</th>
+                  <th class="py-3 px-3 font-medium">状态</th>
+                  <th class="py-3 px-3 font-medium text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="prospects-tbody" class="divide-y divide-slate-800/70">
+                <!-- 动态渲染 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 供货商面板 -->
+        <div id="panel-suppliers" class="hidden p-4 sm:p-6 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+              <input id="filter-s-search" type="text" placeholder="搜索工厂名称、城市、认证..."
+                class="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+            </div>
+            <select id="filter-s-cat" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="all">全部供应品类</option>
+              <option value="tape">舞台布基胶带</option>
+              <option value="cable">XLR / DMX 线材</option>
+              <option value="power">澳洲 SAA 电源线</option>
+              <option value="rigging">桁架灯钩 / 安全绳</option>
+            </select>
+            <select id="filter-s-sample" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="all">全部试样状态</option>
+              <option value="已寄样">已寄样/在途</option>
+              <option value="已实测">已实测打分</option>
+              <option value="待寄样">待安排寄样</option>
+              <option value="未试样">暂未试样</option>
+            </select>
+            <select id="sort-s-by" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="score_desc">试样评分：高 → 低</option>
+              <option value="default">默认顺序</option>
+            </select>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-900/90 text-slate-400 border-b border-slate-800">
+                  <th class="py-3 px-3 font-medium">供货商名称 & 工厂简介 (认证/风评)</th>
+                  <th class="py-3 px-3 font-medium">位置 / 联系人</th>
+                  <th class="py-3 px-3 font-medium">主营品类 & MOQ</th>
+                  <th class="py-3 px-3 font-medium">EXW / 含税价格</th>
+                  <th class="py-3 px-3 font-medium">试样状态 & 快递单号</th>
+                  <th class="py-3 px-3 font-medium">试样评分</th>
+                  <th class="py-3 px-3 font-medium text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="suppliers-tbody" class="divide-y divide-slate-800/70">
+                <!-- 动态渲染 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 模态框：新增 / 编辑潜在客户 -->
+  <div id="modal-prospect" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl glass-card rounded-2xl border border-slate-700 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="modal-prospect-title" class="text-base font-semibold text-white">编辑潜在客户</h3>
+        <button type="button" onclick="closeModal('modal-prospect')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-prospect" class="p-6 overflow-y-auto space-y-4 text-xs">
+        <input type="hidden" id="p-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-slate-300 mb-1">客户公司名称 *</label>
+            <input id="p-name" type="text" required class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">跟进状态 *</label>
+            <select id="p-status" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white">
+              <option value="ING">ING（推进中）</option>
+              <option value="样品中">样品中（已确认/待发）</option>
+              <option value="已报价">已报价待反馈</option>
+              <option value="冷启动">冷启动跟进中</option>
+              <option value="已拒绝">已拒绝/退订</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">大区 *</label>
+            <select id="p-region" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white">
+              <option value="北美">北美</option>
+              <option value="澳新">澳新</option>
+              <option value="欧洲">欧洲</option>
+              <option value="亚太">亚太</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">城市 / 国家</label>
+            <input id="p-city" type="text" placeholder="如：Mississauga, Canada" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">联系人</label>
+            <input id="p-contact" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">联系邮箱</label>
+            <input id="p-email" type="email" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">产品大类 *</label>
+            <select id="p-category" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white">
+              <option value="tape">舞台胶带 (Gaffer Tape)</option>
+              <option value="cable">麦克风/DMX 线材</option>
+              <option value="power">澳洲电源电缆</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">具体要的产品</label>
+            <input id="p-product" type="text" placeholder="如：3&quot;×55m 哑光黑胶带" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">预估单量 (数值，用于排序)</label>
+            <input id="p-vol-num" type="number" min="0" step="1" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">单量说明 (如：200-500卷/年)</label>
+            <input id="p-vol-text" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">是否安排了试样</label>
+            <input id="p-sample" type="text" placeholder="如：是 (DDP 安排中) / 未安排" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">报价单价 (如：CAD $17.90)</label>
+            <input id="p-quote-price" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">是否折扣</label>
+            <select id="p-discount" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white">
+              <option value="否">否（标准阶梯价）</option>
+              <option value="是">是（已给试单/大货折扣）</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">实际单价 (数值，用于排序)</label>
+            <input id="p-actual-num" type="number" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">实际单价显示文本</label>
+            <input id="p-actual-price" type="text" placeholder="如：CAD $17.90 (DDP)" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-300 mb-1">纬度 (Lat)</label>
+              <input id="p-lat" type="number" step="0.0001" placeholder="43.5789" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-300 mb-1">经度 (Lng)</label>
+              <input id="p-lng" type="number" step="0.0001" placeholder="-79.6583" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-300 mb-1">客户简介（成立时间 / 行业位置 / 直营或主营方向）</label>
+          <textarea id="p-bio" rows="3" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="closeModal('modal-prospect')" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium">保存客户资料</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 模态框：新增 / 编辑供货商 -->
+  <div id="modal-supplier" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl glass-card rounded-2xl border border-slate-700 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="modal-supplier-title" class="text-base font-semibold text-white">编辑供货商</h3>
+        <button type="button" onclick="closeModal('modal-supplier')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-supplier" class="p-6 overflow-y-auto space-y-4 text-xs">
+        <input type="hidden" id="s-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-slate-300 mb-1">供货商/工厂名称 *</label>
+            <input id="s-name" type="text" required class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">所在位置 (省市)</label>
+            <input id="s-location" type="text" placeholder="如：广东东莞" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">联系人 / 邮箱或电话</label>
+            <input id="s-contact" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">主营品类 *</label>
+            <select id="s-category" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white">
+              <option value="tape">舞台布基胶带</option>
+              <option value="cable">XLR / DMX 线材</option>
+              <option value="power">澳洲 SAA 电源线</option>
+              <option value="rigging">桁架灯钩 / 安全绳</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">主力规格与价格 (EXW/含税)</label>
+            <input id="s-price" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">起订量 (MOQ)</label>
+            <input id="s-moq" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">试样状态</label>
+            <select id="s-sample-status" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white">
+              <option value="已寄样">已寄样/在途</option>
+              <option value="已实测">已实测打分</option>
+              <option value="待寄样">待安排寄样</option>
+              <option value="未试样">未试样</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">快递单号 / 试样备注</label>
+            <input id="s-tracking" type="text" placeholder="如：SF1581216437419" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-300 mb-1">试样分数 (0-5 分，0 表示待测)</label>
+            <input id="s-score" type="number" min="0" max="5" step="0.1" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-300 mb-1">纬度 (Lat)</label>
+              <input id="s-lat" type="number" step="0.0001" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-300 mb-1">经度 (Lng)</label>
+              <input id="s-lng" type="number" step="0.0001" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-300 mb-1">工厂简介（成立时间 / 行业位置 / 是否获认证 / 产品风评）</label>
+          <textarea id="s-bio" rows="3" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="closeModal('modal-supplier')" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium">保存供货商</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 模态框：校准发信基数 -->
+  <div id="modal-stats" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl glass-card rounded-2xl border border-slate-700 shadow-2xl">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">校准各品类发信与回复基数</h3>
+        <button type="button" onclick="closeModal('modal-stats')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-stats" class="p-6 space-y-4 text-xs">
+        <p class="text-slate-400">说明：「全部品类」会自动汇总下方三个细分子品类的数值；「推进中 (ING)」也可根据当前客户表自动统计或手动覆盖。</p>
+        <div id="stats-fields" class="space-y-3"></div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+          <button type="button" onclick="closeModal('modal-stats')" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium">应用更新</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 模态框：JSON 数据同步（用于智能体每日更新） -->
+  <div id="modal-sync" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl glass-card rounded-2xl border border-slate-700 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">数据同步 (JSON 导入/导出 · 对接智能体每日更新)</h3>
+        <button type="button" onclick="closeModal('modal-sync')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-300 space-y-1">
+          <p class="font-medium text-emerald-300">自动对接说明：</p>
+          <p>本页面加载时会自动尝试读取同目录下的 <code class="text-amber-300">./data.json</code>。后续每日定时智能体只需输出最新 <code class="text-amber-300">data.json</code> 推送至 GitHub 仓库（或发送给你在此粘贴导入），大屏与客户/供货商列表即可全自动同步。</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-download-json" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium flex items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>下载当前 data.json</span>
+          </button>
+          <button type="button" id="btn-copy-json" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>复制 JSON</span>
+          </button>
+          <button type="button" id="btn-reset-default" class="px-3.5 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 ml-auto">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>恢复基线数据</span>
+          </button>
+        </div>
+        <div>
+          <label class="block text-slate-300 mb-1.5">粘贴或上传 JSON 以覆盖更新当前看板：</label>
+          <textarea id="sync-json-textarea" rows="10" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-emerald-300 font-mono text-[11px]"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-sync')" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300">关闭</button>
+          <button type="button" id="btn-import-json" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium">导入并刷新全站</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模态框：DDP 报价与毛利计算器 -->
+  <div id="modal-ddp-calc" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-3xl glass-card rounded-2xl border border-slate-700 shadow-2xl max-h-[92vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="calculator" class="w-5 h-5 text-emerald-400"></i>
+          <h3 class="text-base font-semibold text-white">DDP 报价与毛利计算器</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-ddp-calc')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-5 text-xs">
+        <!-- 快捷预设 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-slate-400">快捷载入预设：</span>
+          <button type="button" onclick="applyCalcPreset('haixiang75')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700">海翔 75×50m (¥27.38)</button>
+          <button type="button" onclick="applyCalcPreset('jerry75')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">杰瑞 75×50m (¥42.18)</button>
+          <button type="button" onclick="applyCalcPreset('panda75')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700">熊猫 75×50m ($4.73)</button>
+          <button type="button" onclick="applyCalcPreset('nosya3m')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700">诺斯亚 3m XLR (¥16.67)</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 左侧输入 -->
+          <div class="space-y-3 p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div class="font-semibold text-white text-sm mb-1">1. 成本与物流参数</div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-400 mb-1">目标币种 & 汇率 (1 CNY =)</label>
+                <div class="flex gap-1.5">
+                  <select id="calc-currency" class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white">
+                    <option value="CAD">CAD</option>
+                    <option value="USD">USD</option>
+                    <option value="AUD">AUD</option>
+                    <option value="EUR">EUR</option>
+                  </select>
+                  <input id="calc-rate" type="number" step="0.0001" value="0.2142" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">订单数量 (卷 / 条)</label>
+                <input id="calc-qty" type="number" min="1" value="140" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">工厂 EXW 单价 (CNY)</label>
+                <input id="calc-exw" type="number" step="0.01" min="0" value="27.38" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">开票/国内杂费 (%)</label>
+                <input id="calc-tax" type="number" step="0.5" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">单件实重 (kg)</label>
+                <input id="calc-wt" type="number" step="0.01" min="0" value="0.97" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">单件材积重 (kg, 可选)</label>
+                <input id="calc-vol-wt" type="number" step="0.01" min="0" value="0.41" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-slate-400">DDP 渠道运费单价 (CNY/kg)</label>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="setFreightRate(28)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300">海运DDP ¥28</button>
+                  <button type="button" onclick="setFreightRate(46)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300">空运DDP ¥46</button>
+                </div>
+              </div>
+              <input id="calc-freight-kg" type="number" step="0.5" min="0" value="28" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label class="block text-slate-400 mb-1">对外 DDP 报价 (外币/件)</label>
+                <input id="calc-quote" type="number" step="0.01" min="0" value="17.90" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-emerald-500/60 text-emerald-300 font-semibold" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">客户当地拿货价 (外币/件)</label>
+                <input id="calc-local" type="number" step="0.01" min="0" value="22.00" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-300" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧实时测算结果 -->
+          <div class="space-y-3 p-4 rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col justify-between">
+            <div>
+              <div class="font-semibold text-white text-sm mb-3">2. 实时成本与毛利测算</div>
+              <div class="space-y-2.5">
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-800/80">
+                  <span class="text-slate-400">计费重 (取实重与材积重较大值)</span>
+                  <span id="res-charge-wt" class="text-white font-medium">0.97 kg/件</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-800/80">
+                  <span class="text-slate-400">单件采购 + 税杂成本</span>
+                  <span id="res-prod-cost" class="text-slate-200">¥27.38 (CAD $5.86)</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-800/80">
+                  <span class="text-slate-400">单件 DDP 物流清关成本</span>
+                  <span id="res-ship-cost" class="text-sky-300">¥27.16 (CAD $5.82)</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-800/80">
+                  <span class="text-slate-300 font-medium">单件 DDP 总落地成本</span>
+                  <span id="res-total-cost" class="text-amber-300 font-bold text-sm">CAD $11.68 (¥54.54)</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-800/80">
+                  <span class="text-slate-300 font-medium">单件毛利 & 毛利率</span>
+                  <span id="res-unit-margin" class="text-emerald-400 font-bold text-sm">+CAD $6.22 (34.7%)</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-800/80">
+                  <span class="text-slate-400">对比客户当地拿货价节省</span>
+                  <span id="res-client-save" class="text-indigo-300 font-medium">省 CAD $4.10/件 (18.6%)</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 mt-2">
+              <div class="flex justify-between items-center">
+                <span class="text-emerald-200 font-medium">整单预估总营业额</span>
+                <span id="res-order-rev" class="text-white font-bold">CAD $2,506.00</span>
+              </div>
+              <div class="flex justify-between items-center mt-1.5">
+                <span class="text-emerald-200 font-medium">整单预估纯毛利</span>
+                <span id="res-order-profit" class="text-emerald-400 font-bold text-base">CAD $870.80 (≈ ¥4,065)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 常量与初始基线数据 ====================
+    const STORAGE_KEY = 'gearwithu_crm_v1';
+    const AUTH_KEY = 'gearwithu_admin_auth';
+    const ADMIN_USER = 'admin';
+    const ADMIN_PASS = "Youwin228A'beckett";
+
+    const DEFAULT_DATA = {
+      lastUpdated: '2026-12-02 09:20',
+      statsByCat: {
+        tape: { label: '舞台胶带 (Gaffer)', totalSent: 185, bounced: 16, rejected: 2, replied: 9, ing: 7 },
+        cable: { label: '麦克风/DMX 线材', totalSent: 192, bounced: 21, rejected: 4, replied: 6, ing: 4 },
+        power: { label: '澳洲电源电缆', totalSent: 25, bounced: 1, rejected: 0, replied: 2, ing: 2 }
+      },
+      prospects: [
+        {
+          id: 'p-empire',
+          name: 'Empire Audio Visual Inc.',
+          region: '北美',
+          city: 'Mississauga, Canada',
+          lat: 43.5789, lng: -79.6583,
+          contact: 'Mike Rai',
+          email: 'info@empireav.com',
+          category: 'tape',
+          product: '3"×55m 哑光黑无残胶布基胶带',
+          volNum: 350,
+          volText: '预估 200–500 卷/年 (15–40箱)',
+          sample: '是 · 已确认地址，安排 DDP 免费寄样',
+          quotePrice: 'CAD $17.90 (建议海运DDP)',
+          discount: '是',
+          actualNum: 17.90,
+          actualPrice: 'CAD $17.90 DDP (对标当地$22)',
+          status: 'ING',
+          bio: '成立 20+ 年（关联品牌 Empire Entertainment 成立于 1991 年），GTA 地区 11–50 人中型全案 AV 制作与租赁商，营收约 $5M 级别，主营 LED 屏、线阵音响、舞台及展会强电布线。'
+        },
+        {
+          id: 'p-powerav',
+          name: 'Power Audio Visual',
+          region: '澳新',
+          city: 'Perth / Claremont, Australia',
+          lat: -31.9522, lng: 115.8614,
+          contact: 'Anthony Grier (Hire Manager)',
+          email: 'anthony@powermusic.com.au',
+          category: 'power',
+          product: 'SAA 1.5mm² 猪背式/15A 电源线 (22规格) + XLR',
+          volNum: 600,
+          volText: '400–800 条/试单',
+          sample: '是 · 等国内电缆厂报价后一起申请',
+          quotePrice: '核算中 (待 Cablesgo / 云环报价)',
+          discount: '否',
+          actualNum: 0,
+          actualPrice: '待定',
+          status: 'ING',
+          bio: '西澳珀斯核心演艺与设备租赁商，目前从澳洲本地高价采购黑色猪背式电源线，明确希望转为中国源头直采。'
+        },
+        {
+          id: 'p-infinite',
+          name: 'Infinite Event Services',
+          region: '北美',
+          city: 'Edmonton, Canada',
+          lat: 53.5344, lng: -113.4903,
+          contact: 'Sheldon Fingler',
+          email: 'info@infiniteeventservices.com',
+          category: 'tape',
+          product: '3" & 4" 黑/白哑光胶带 + 彩色 Spike Tape',
+          volNum: 150,
+          volText: '原48卷/年 + 收购Allstar后放量',
+          sample: '待安排',
+          quotePrice: 'CAD $20.95–$36.40',
+          discount: '否',
+          actualNum: 20.95,
+          actualPrice: 'CAD $20.95 起',
+          status: 'ING',
+          bio: '埃德蒙顿老牌活动制作服务商，近期刚收购兼具制作与零售渠道的 Allstar Show Industries，耗材需求正在扩大。'
+        },
+        {
+          id: 'p-pynx',
+          name: 'Pynx Pro AV',
+          region: '北美',
+          city: 'Brantford, Canada',
+          lat: 43.1394, lng: -80.2644,
+          contact: "Mike D'Eri",
+          email: 'mike@pynxpro.ca',
+          category: 'tape',
+          product: '哑光黑布基胶带',
+          volNum: 500,
+          volText: '约 500 卷/年',
+          sample: '是 · 已承诺免样品费及空运运费',
+          quotePrice: 'CAD $22.76–$28.22',
+          discount: '否',
+          actualNum: 22.76,
+          actualPrice: 'CAD $22.76 起',
+          status: '样品中',
+          bio: '安大略省大型演出制作与 AV 租赁公司，年消耗约 500 卷胶带，已主动提供收件地址索取样品。'
+        },
+        {
+          id: 'p-unearthed',
+          name: 'Unearthed Productions',
+          region: '亚太',
+          city: 'Singapore',
+          lat: 1.3521, lng: 103.8198,
+          contact: 'Adam Piperdy / Hamirul',
+          email: 'hamirul@upgroup.asia',
+          category: 'tape',
+          product: '48mm 哑光黑胶带 & XLR/DMX 线材',
+          volNum: 200,
+          volText: '大型活动制作用量待确认',
+          sample: '是 · 创始人已指派采购对接试样',
+          quotePrice: 'Pro_AV_Trade_Pricing_SG',
+          discount: '否',
+          actualNum: 0,
+          actualPrice: '待确认规格',
+          status: '样品中',
+          bio: '新加坡 SAVERS 行业联盟核心成员，专注大型企业活动、峰会与品牌发布会全案技术制作。'
+        },
+        {
+          id: 'p-avhadelaide',
+          name: 'Audio Visual Hire Adelaide',
+          region: '澳新',
+          city: 'Adelaide, Australia',
+          lat: -34.9287, lng: 138.5986,
+          contact: 'Dan',
+          email: 'info@audiovisualhireadelaide.com.au',
+          category: 'tape',
+          product: '48mm 哑光黑无残胶舞台胶带',
+          volNum: 80,
+          volText: '小批量试单待定',
+          sample: '未安排',
+          quotePrice: 'AUD 阶梯价 (已发)',
+          discount: '否',
+          actualNum: 15.50,
+          actualPrice: '待反馈',
+          status: '已报价',
+          bio: '南澳阿德莱德本地 AV 租赁商，明确吐槽 Bunnings 零售胶带太贵，有较强替代采购意愿。'
+        },
+        {
+          id: 'p-hireintel',
+          name: 'Hire Intelligence',
+          region: '澳新',
+          city: 'Sydney, Australia',
+          lat: -33.8688, lng: 151.2093,
+          contact: 'Zac Bennett / Scott Cole',
+          email: 'scottc@hire-intelligence.com.au',
+          category: 'tape',
+          product: '48mm×40m/50m 哑光黑胶带 (对标 Nashua 357)',
+          volNum: 360,
+          volText: '10+ 箱/批 (360+ 卷)',
+          sample: '沟通中（对方希望低于 AUD $21.50）',
+          quotePrice: 'AUD $21.50 上下',
+          discount: '是',
+          actualNum: 19.50,
+          actualPrice: '目标 < AUD $21.50',
+          status: 'ING',
+          bio: '澳洲大型全国连锁 IT 及 AV 设备租赁集团，当前使用 Nashua 357，10 箱起拿货价约 AUD $21.50/卷。'
+        },
+        {
+          id: 'p-kongsberg',
+          name: 'Kongsberg Lyd & Lys Systemer AS',
+          region: '欧洲',
+          city: 'Kongsberg, Norway',
+          lat: 59.6686, lng: 9.6502,
+          contact: 'Christian Lindberg',
+          email: 'Christian@lydlys.no',
+          category: 'cable',
+          product: '110Ω DMX512 舞台灯光信号线',
+          volNum: 100,
+          volText: '待确认试单数量',
+          sample: '未安排',
+          quotePrice: 'EUR/USD 含运报价已发',
+          discount: '否',
+          actualNum: 0,
+          actualPrice: '已报价待回',
+          status: '已报价',
+          bio: '挪威专业灯光音响租赁、销售与项目工程管理公司（Org nr 922854033）。'
+        },
+        {
+          id: 'p-epr',
+          name: 'Edmonton Production Rentals',
+          region: '北美',
+          city: 'Edmonton, Canada',
+          lat: 53.5444, lng: -113.4909,
+          contact: 'Andrew',
+          email: 'info@myepr.ca',
+          category: 'tape',
+          product: '2"/3"/4" 哑光黑胶带 & XLR/DMX',
+          volNum: 120,
+          volText: '待确认',
+          sample: '未安排',
+          quotePrice: 'CAD $22.76 起',
+          discount: '否',
+          actualNum: 22.76,
+          actualPrice: 'CAD $22.76 起',
+          status: '已报价',
+          bio: '埃德蒙顿本地舞台音响与制作租赁公司，主动追问报价表，已补发新版 2"/3"/4" 全系列报价单。'
+        },
+        {
+          id: 'p-kingston',
+          name: 'Kingston Sound Works',
+          region: '北美',
+          city: 'Kingston, Canada',
+          lat: 44.2312, lng: -76.4860,
+          contact: 'Rob Bailey',
+          email: 'rob@ksound.ca',
+          category: 'cable',
+          product: 'XLR / DMX 线材 & 胶带',
+          volNum: 60,
+          volText: '小型商家小批量',
+          sample: '未安排',
+          quotePrice: 'CAD $14.60 起',
+          discount: '否',
+          actualNum: 14.60,
+          actualPrice: 'CAD $14.60 起',
+          status: '已报价',
+          bio: '安省金斯顿小型 AV 服务商，高度关注清关与运费细节，已发送含运与清关说明。'
+        },
+        {
+          id: 'p-lextronics',
+          name: 'Lextronics',
+          region: '北美',
+          city: 'Calgary, Canada',
+          lat: 51.0447, lng: -114.0719,
+          contact: 'Lextronics Team',
+          email: 'info@lextronics.ca',
+          category: 'cable',
+          product: 'XLR / DMX 线材 & 胶带',
+          volNum: 100,
+          volText: '待确认',
+          sample: '未安排',
+          quotePrice: 'CAD 阶梯价',
+          discount: '否',
+          actualNum: 0,
+          actualPrice: '已发报价',
+          status: '已报价',
+          bio: '卡尔加里演艺与舞台设备租赁商，主动回复索取详细资料。'
+        },
+        {
+          id: 'p-jannat',
+          name: 'Jannat Productionz',
+          region: '北美',
+          city: 'Montreal, Canada',
+          lat: 45.5017, lng: -73.5673,
+          contact: 'Harpaul Singh',
+          email: 'info@jannatproductionz.com',
+          category: 'tape',
+          product: '胶带 & XLR/DMX 线材',
+          volNum: 80,
+          volText: '待确认',
+          sample: '未安排',
+          quotePrice: 'CAD 阶梯价',
+          discount: '否',
+          actualNum: 0,
+          actualPrice: '已补发报价PDF',
+          status: '已报价',
+          bio: '魁北克蒙特利尔 DJ、音响灯光及活动制作租赁商。'
+        },
+        {
+          id: 'p-sydneyav',
+          name: 'Sydney Audio Visual Specialists',
+          region: '澳新',
+          city: 'Sydney, Australia',
+          lat: -33.8688, lng: 151.2093,
+          contact: 'Alex Sharma',
+          email: 'alex@sydneyavspecialists.com.au',
+          category: 'cable',
+          product: '胶带 & XLR/DMX 线材',
+          volNum: 100,
+          volText: '待确认',
+          sample: '未安排',
+          quotePrice: 'AUD 阶梯价',
+          discount: '否',
+          actualNum: 0,
+          actualPrice: '已发报价表',
+          status: '已报价',
+          bio: '悉尼本地综合 AV 租赁及活动技术支持商。'
+        },
+        {
+          id: 'p-fastlane',
+          name: 'Fastlane Productions',
+          region: '北美',
+          city: 'USA',
+          lat: 39.8283, lng: -98.5795,
+          contact: 'Fastlane Team',
+          email: 'info@fastlaneproductions.net',
+          category: 'cable',
+          product: 'XLR / DMX',
+          volNum: 0,
+          volText: '0 (已永久排除)',
+          sample: '未安排',
+          quotePrice: '-',
+          discount: '否',
+          actualNum: 0,
+          actualPrice: '-',
+          status: '已拒绝',
+          bio: '明确退订拒收邮件，已列入永久黑名单，禁止二触。'
+        }
+      ],
+      suppliers: [
+        {
+          id: 's-haixiang',
+          name: '东莞市海翔胶粘制品 (Haixiang)',
+          location: '广东东莞',
+          lat: 23.0211, lng: 113.7519,
+          contact: 'Cyan Li (林小姐) · sales03@seagulltape.com',
+          category: 'tape',
+          price: '48×25m ¥8.76 / 75×50m ¥27.38 (未税EXW)',
+          moq: '110–112 卷 (按整支分切)',
+          sampleStatus: '已寄样',
+          tracking: 'SF1581216437419 (48mm & 75mm)',
+          score: 0,
+          bio: '2012 年成立，集制胶涂布分切于一体。280μm 哑光黑为热熔胶体系（HS 5906101000），单价极具优势，支持出 ChAFTA 产地证（¥200/票）；需重点实测高温/撕除是否真无残胶。'
+        },
+        {
+          id: 's-jerrytape',
+          name: '苏州杰瑞新材料 (Jerrytape)',
+          location: '江苏苏州',
+          lat: 31.2990, lng: 120.5853,
+          contact: 'Amily Wu (雪儿) · amily@jerrytape.com',
+          category: 'tape',
+          price: '48×25m ¥13.5 / 75×50m ¥42.18 (未税EXW, 含税+7%)',
+          moq: '28–44 卷 (起订极低)',
+          sampleStatus: '待寄样',
+          tracking: '预计周三/周四顺丰发出 (48mm & 75mm)',
+          score: 0,
+          bio: '20 年特种胶带 OEM 经验，270μm 合成橡胶不残胶体系，交期 7–10 工作日，可配合报关与原产地证，适合高要求客户首单试产。'
+        },
+        {
+          id: 's-panda',
+          name: '上海熊猫胶粘 (Panda Tapes)',
+          location: '上海',
+          lat: 31.2222, lng: 121.4581,
+          contact: 'Simons Lee · simonslee@pandatapes.com',
+          category: 'tape',
+          price: '48×25m $1.56 / 75×50m $4.73 USD EXW',
+          moq: '500 卷/规格/颜色',
+          sampleStatus: '待寄样',
+          tracking: '已发昆明地址申请 2 卷免费样品',
+          score: 0,
+          bio: '中大型外贸胶带厂，可出产地证及出口单证，单价折合人民币有竞争力，但试单 MOQ 较高（500 卷起），适合客户起量后切换。'
+        },
+        {
+          id: 's-newera',
+          name: '上海新纪元 (Shanghai Newera)',
+          location: '上海',
+          lat: 31.2222, lng: 121.4581,
+          contact: 'Bill Yee · xsd_02@sh-era.com',
+          category: 'tape',
+          price: '待报 (按约 600㎡ 起订拼单)',
+          moq: '约 510 卷 (600㎡) / 可拼单',
+          sampleStatus: '待寄样',
+          tracking: '仓库有 50mm 橡胶300u & 热熔280u 现货待发',
+          score: 0,
+          bio: '上海老牌胶粘制品工厂，单双面布基胶带均为成熟定制产品，具备出口资质，1–2 箱仅能跟单捎带。'
+        },
+        {
+          id: 's-bztape',
+          name: '深圳 BZ Tape',
+          location: '广东深圳',
+          lat: 22.5431, lng: 114.0579,
+          contact: 'Semon · os10@bztape.com',
+          category: 'tape',
+          price: '附件报价表 (25m 36卷/箱 18kg)',
+          moq: '待核实宽幅 MOQ',
+          sampleStatus: '已寄样',
+          tracking: 'SF0208582056692 (350u & 280u 各1卷)',
+          score: 0,
+          bio: '深圳胶带源头供应商，已发出 350μm 和 280μm 两款哑光黑样品用于厚度与粘性对比测试。'
+        },
+        {
+          id: 's-nosya',
+          name: '深圳市诺斯亚电子 (NOSYA)',
+          location: '广东深圳',
+          lat: 22.5431, lng: 114.0579,
+          contact: 'Eric Huang · eric@nosya.com',
+          category: 'cable',
+          price: '3-Pin XLR 3m ¥16.67 / 5m ¥23.33 / 10m ¥40.00 (未税)',
+          moq: '100 条/规格',
+          sampleStatus: '已寄样',
+          tracking: 'SF0203622188779 (3m XLR + 5-Pin DMX)',
+          score: 0,
+          bio: '2012 年成立，CES 2027 & GETshow 参展工厂。100% 自动化精密焊接 + 无氧铜双屏蔽，支持 100 条低 MOQ 与激光刻字 OEM。'
+        },
+        {
+          id: 's-cablesgo',
+          name: '余姚 Cablesgo',
+          location: '浙江余姚',
+          lat: 30.0372, lng: 121.1546,
+          contact: 'Jade Chen · cg@cablesgo.com',
+          category: 'power',
+          price: '今日 (12/2) 下班前出 22 规格报价',
+          moq: '待确认 (200–1000条区间)',
+          sampleStatus: '待寄样',
+          tracking: '已确认可提供 SAA 认证样品',
+          score: 0,
+          bio: '位于浙江余姚电源线产业带，确认生产澳洲 SAA (AS/NZS 3112) 认证猪背式及 15A 重型电源延长线。'
+        },
+        {
+          id: 's-suncord',
+          name: '宁波云环电子集团 (Sun-Cord)',
+          location: '浙江宁波',
+          lat: 29.8782, lng: 121.5495,
+          contact: '邵经理 · 389300663@qq.com',
+          category: 'power',
+          price: '按 800 条阶梯核算中 (沟通 400 条试单)',
+          moq: '400–800 条',
+          sampleStatus: '未试样',
+          tracking: '报价确认后向公司申请样品',
+          score: 0,
+          bio: '大型专业出口电源线集团，具备澳洲 SAA 认证。注意：对方企业邮箱拒收 Gmail，需固定用 QQ 邮箱沟通。'
+        },
+        {
+          id: 's-homei',
+          name: 'Homei Light / ATS Truss',
+          location: '广东',
+          lat: 23.1291, lng: 113.2644,
+          contact: 'Joanna · joanna@homeilight.com',
+          category: 'rigging',
+          price: '灯钩 ¥18–40/个 · 4mm安全绳 ¥10/条 (未税)',
+          moq: '小批量试单',
+          sampleStatus: '未试样',
+          tracking: '-',
+          score: 0,
+          bio: '舞台桁架黑色铝合金灯钩（SWL 100–250kg）及 PVC 包胶安全绳源头厂，可作为后续交叉销售备选。'
+        }
+      ]
+    };
+
+    // ==================== 状态管理 ====================
+    let appData = null;
+    let activeCat = 'all';
+    let activeMainTab = 'prospects';
+    let worldAtlasTopo = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.prospects && parsed.suppliers && parsed.statsByCat) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      appData.lastUpdated = new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16);
+      document.getElementById('last-updated-text').textContent = appData.lastUpdated;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {}
+    }
+
+    async function tryFetchExternalJson() {
+      try {
+        const res = await fetch('./data.json', { cache: 'no-store' });
+        if (res.ok) {
+          const ext = await res.json();
+          if (ext && ext.prospects && ext.suppliers && ext.statsByCat) {
+            appData = ext;
+            saveState();
+            showToast('已从 ./data.json 同步最新数据', 'success');
+            renderAll();
+          }
+        }
+      } catch (e) {
+        // 离线预览或无同目录 data.json 时静默回退本地数据
+      }
+    }
+
+    // ==================== Toast 提示 ====================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-sky-500/50 text-sky-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl transition-all ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // ==================== 登录与鉴权 ====================
+    function checkAuth() {
+      let isAuthed = false;
+      try {
+        isAuthed = localStorage.getItem(AUTH_KEY) === '1';
+      } catch (e) {}
+      if (isAuthed) {
+        showApp();
+      } else {
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+      }
+    }
+
+    function showApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      renderAll();
+      initMap();
+      tryFetchExternalJson();
+    }
+
+    document.getElementById('toggle-pass-btn').addEventListener('click', () => {
+      const inp = document.getElementById('login-pass');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const u = document.getElementById('login-user').value.trim();
+      const p = document.getElementById('login-pass').value;
+      if (u === ADMIN_USER && p === ADMIN_PASS) {
+        document.getElementById('login-error').classList.add('hidden');
+        try { localStorage.setItem(AUTH_KEY, '1'); } catch (err) {}
+        showApp();
+        showToast('欢迎回来，管理员', 'success');
+      } else {
+        document.getElementById('login-error').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      try { localStorage.removeItem(AUTH_KEY); } catch (err) {}
+      location.hash = '';
+      checkAuth();
+    });
+
+    // ==================== KPI 计算与渲染 ====================
+    function getAggregatedStats(cat) {
+      const s = appData.statsByCat;
+      const cats = cat === 'all' ? ['tape', 'cable', 'power'] : [cat];
+      let totalSent = 0, bounced = 0, rejected = 0, replied = 0;
+      cats.forEach(c => {
+        if (s[c]) {
+          totalSent += Number(s[c].totalSent || 0);
+          bounced += Number(s[c].bounced || 0);
+          rejected += Number(s[c].rejected || 0);
+          replied += Number(s[c].replied || 0);
+        }
+      });
+      // 动态统计当前客户表中推进中(ING + 样品中)的项目数，若大于基数则实时联动
+      const activeInList = appData.prospects.filter(p =>
+        (cat === 'all' || p.category === cat) && (p.status === 'ING' || p.status === '样品中')
+      ).length;
+      const baseIng = cats.reduce((acc, c) => acc + Number((s[c] && s[c].ing) || 0), 0);
+      const ing = Math.max(activeInList, baseIng);
+
+      const delivered = Math.max(0, totalSent - bounced);
+      const cold = Math.max(0, delivered - replied - rejected);
+      const pct = (num, den) => den > 0 ? ((num / den) * 100).toFixed(1) + '%' : '0.0%';
+
+      return {
+        totalSent,
+        delivered,
+        deliverRate: pct(delivered, totalSent),
+        rejected,
+        rejectRate: pct(rejected, delivered),
+        replied,
+        replyRate: pct(replied, delivered),
+        cold,
+        coldRate: pct(cold, delivered),
+        ing,
+        ingRate: pct(ing, delivered)
+      };
+    }
+
+    function renderKPIs() {
+      const m = getAggregatedStats(activeCat);
+      const cards = [
+        { title: '总发出邮件数', val: m.totalSent, sub: '含首次触达及二触', color: 'text-white', badge: '100%', badgeCls: 'bg-slate-800 text-slate-300', icon: 'send' },
+        { title: '成功触达数', val: m.delivered, sub: `触达率 ${m.deliverRate}`, color: 'text-sky-400', badge: m.deliverRate, badgeCls: 'bg-sky-500/15 text-sky-300 border border-sky-500/30', icon: 'check-circle-2' },
+        { title: '拒绝 / 退订数', val: m.rejected, sub: `拒绝率 ${m.rejectRate}`, color: 'text-rose-400', badge: m.rejectRate, badgeCls: 'bg-rose-500/15 text-rose-300 border border-rose-500/30', icon: 'ban' },
+        { title: '有效回复数', val: m.replied, sub: `回复率 ${m.replyRate}`, color: 'text-indigo-400', badge: m.replyRate, badgeCls: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30', icon: 'message-square-reply' },
+        { title: '冷启动沉睡数', val: m.cold, sub: `冷启动率 ${m.coldRate}`, color: 'text-slate-300', badge: m.coldRate, badgeCls: 'bg-slate-700/60 text-slate-300', icon: 'snowflake' },
+        { title: '推进中 (ING) 项目', val: m.ing, sub: `推进率 ${m.ingRate}`, color: 'text-emerald-400', badge: m.ingRate, badgeCls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30', icon: 'rocket' }
+      ];
+
+      document.getElementById('kpi-grid').innerHTML = cards.map(c => `
+        <div class="glass-card rounded-xl p-3.5 flex flex-col justify-between hover:border-slate-600 transition">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs text-slate-400 font-medium">${c.title}</span>
+            <i data-lucide="${c.icon}" class="w-4 h-4 ${c.color}"></i>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-2xl font-bold ${c.color}">${c.val}</span>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${c.badgeCls}">${c.badge}</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1">${c.sub}</p>
+        </div>
+      `).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== 世界矢量地图 (D3 + TopoJSON) ====================
+    async function initMap() {
+      if (!worldAtlasTopo) {
+        try {
+          const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+          worldAtlasTopo = await res.json();
+          document.getElementById('map-loading').classList.add('hidden');
+        } catch (err) {
+          document.getElementById('map-loading').textContent = '地图底图加载失败，请检查网络连接';
+          return;
+        }
+      }
+      renderMap();
+    }
+
+    function renderMap() {
+      if (!worldAtlasTopo) return;
+      const wrapper = document.getElementById('map-wrapper');
+      const width = wrapper.clientWidth || 720;
+      const height = wrapper.clientHeight || 360;
+      const svg = d3.select('#world-map-svg');
+      svg.selectAll('*').remove();
+
+      const countries = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.countries);
+      const projection = d3.geoNaturalEarth1().fitExtent([[12, 12], [width - 12, height - 12]], countries);
+      const path = d3.geoPath().projection(projection);
+
+      const g = svg.append('g');
+      g.selectAll('path')
+        .data(countries.features)
+        .enter()
+        .append('path')
+        .attr('d', path)
+        .attr('fill', '#1e293b')
+        .attr('stroke', '#334155')
+        .attr('stroke-width', 0.6);
+
+      // 筛选当前品类下的活跃/已报价客户（排除已拒绝或无坐标）
+      const activeProspects = appData.prospects.filter(p =>
+        (activeCat === 'all' || p.category === activeCat) &&
+        p.status !== '已拒绝' &&
+        typeof p.lat === 'number' && typeof p.lng === 'number' && !isNaN(p.lat) && !isNaN(p.lng)
+      );
+
+      const activeSuppliers = appData.suppliers.filter(s =>
+        (activeCat === 'all' || s.category === activeCat || (activeCat === 'tape' && s.category === 'tape')) &&
+        typeof s.lat === 'number' && typeof s.lng === 'number' && !isNaN(s.lat) && !isNaN(s.lng)
+      );
+
+      const tooltip = document.getElementById('map-tooltip');
+
+      // 绘制国内供货商节点
+      activeSuppliers.forEach(sup => {
+        const coords = projection([sup.lng, sup.lat]);
+        if (!coords) return;
+        const node = g.append('g').attr('transform', `translate(${coords[0]},${coords[1]})`).style('cursor', 'pointer');
+        node.append('circle').attr('r', 4.5).attr('fill', '#38bdf8').attr('stroke', '#0f172a').attr('stroke-width', 1.2);
+        node.on('mouseenter', (event) => {
+          tooltip.innerHTML = `<div class="font-semibold text-sky-300">🏭 ${escapeHtml(sup.name)}</div>
+            <div class="text-slate-300 mt-0.5">${escapeHtml(sup.location)} · ${escapeHtml(sup.price)}</div>
+            <div class="text-slate-400 mt-0.5">试样：${escapeHtml(sup.sampleStatus)} ${sup.tracking ? '(' + escapeHtml(sup.tracking) + ')' : ''}</div>`;
+          tooltip.classList.remove('hidden');
+          positionTooltip(event, wrapper, tooltip);
+        }).on('mousemove', (event) => positionTooltip(event, wrapper, tooltip))
+          .on('mouseleave', () => tooltip.classList.add('hidden'))
+          .on('click', () => {
+            switchMainTab('suppliers');
+            openSupplierModal(sup.id);
+          });
+      });
+
+      // 绘制海外客户节点
+      activeProspects.forEach(p => {
+        const coords = projection([p.lng, p.lat]);
+        if (!coords) return;
+        const isIng = p.status === 'ING';
+        const isSample = p.status === '样品中';
+        const fill = isIng ? '#10b981' : (isSample ? '#f59e0b' : '#94a3b8');
+        const node = g.append('g').attr('transform', `translate(${coords[0]},${coords[1]})`).style('cursor', 'pointer');
+        if (isIng || isSample) {
+          node.append('circle').attr('r', 6).attr('fill', fill).attr('opacity', 0.45).attr('class', 'pulse-ring');
+        }
+        node.append('circle').attr('r', isIng ? 5.5 : 4.2).attr('fill', fill).attr('stroke', '#020617').attr('stroke-width', 1.2);
+
+        node.on('mouseenter', (event) => {
+          tooltip.innerHTML = `<div class="font-semibold text-white">${escapeHtml(p.name)} <span class="text-emerald-400">[${escapeHtml(p.status)}]</span></div>
+            <div class="text-slate-300 mt-0.5">${escapeHtml(p.city)} · ${escapeHtml(p.contact)}</div>
+            <div class="text-slate-300 mt-0.5">需求：${escapeHtml(p.product)}</div>
+            <div class="text-amber-300 mt-0.5">单量：${escapeHtml(p.volText)} · 实际价：${escapeHtml(p.actualPrice)}</div>`;
+          tooltip.classList.remove('hidden');
+          positionTooltip(event, wrapper, tooltip);
+        }).on('mousemove', (event) => positionTooltip(event, wrapper, tooltip))
+          .on('mouseleave', () => tooltip.classList.add('hidden'))
+          .on('click', () => {
+            switchMainTab('prospects');
+            openProspectModal(p.id);
+          });
+      });
+    }
+
+    function positionTooltip(event, wrapper, tooltip) {
+      const rect = wrapper.getBoundingClientRect();
+      let x = event.clientX - rect.left + 12;
+      let y = event.clientY - rect.top + 12;
+      if (x + 260 > rect.width) x = rect.width - 270;
+      if (y + 110 > rect.height) y = rect.height - 120;
+      tooltip.style.left = Math.max(8, x) + 'px';
+      tooltip.style.top = Math.max(8, y) + 'px';
+    }
+
+    window.addEventListener('resize', () => {
+      if (worldAtlasTopo && !document.getElementById('app-shell').classList.contains('hidden')) {
+        renderMap();
+      }
+    });
+
+    // ==================== 右侧 ING 雷达列表 ====================
+    function renderIngRadar() {
+      const list = appData.prospects.filter(p =>
+        (activeCat === 'all' || p.category === activeCat) && (p.status === 'ING' || p.status === '样品中')
+      );
+      document.getElementById('ing-badge-count').textContent = `${list.length} 家`;
+      const container = document.getElementById('ing-radar-list');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-8">当前品类暂无推进中项目</div>`;
+        return;
+      }
+      container.innerHTML = list.map(p => `
+        <div onclick="openProspectModal('${p.id}')" class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/50 cursor-pointer transition">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-xs font-semibold text-white">${escapeHtml(p.name)}</span>
+            <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${escapeHtml(p.status)}</span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-1">${escapeHtml(p.city)} · ${escapeHtml(p.contact)}</div>
+          <div class="text-[11px] text-slate-300 mt-1 truncate">${escapeHtml(p.product)}</div>
+          <div class="flex items-center justify-between text-[11px] mt-1.5 pt-1.5 border-t border-slate-800/80">
+            <span class="text-amber-300">${escapeHtml(p.volText)}</span>
+            <span class="text-emerald-400 font-medium">${escapeHtml(p.actualPrice)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 潜在客户表格渲染与筛选 ====================
+    function renderProspects() {
+      const q = document.getElementById('filter-p-search').value.trim().toLowerCase();
+      const region = document.getElementById('filter-p-region').value;
+      const prod = document.getElementById('filter-p-product').value;
+      const status = document.getElementById('filter-p-status').value;
+      const sortBy = document.getElementById('sort-p-by').value;
+
+      let rows = appData.prospects.filter(p => {
+        if (region !== 'all' && p.region !== region) return false;
+        if (prod !== 'all' && p.category !== prod) return false;
+        if (status !== 'all' && p.status !== status) return false;
+        if (q) {
+          const hay = `${p.name} ${p.city} ${p.contact} ${p.email} ${p.product} ${p.bio}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const statusRank = { 'ING': 1, '样品中': 2, '已报价': 3, '冷启动': 4, '已拒绝': 5 };
+      if (sortBy === 'default') {
+        rows.sort((a, b) => (statusRank[a.status] || 9) - (statusRank[b.status] || 9) || (b.volNum - a.volNum));
+      } else if (sortBy === 'vol_desc') {
+        rows.sort((a, b) => (b.volNum || 0) - (a.volNum || 0));
+      } else if (sortBy === 'vol_asc') {
+        rows.sort((a, b) => (a.volNum || 0) - (b.volNum || 0));
+      } else if (sortBy === 'price_desc') {
+        rows.sort((a, b) => (b.actualNum || 0) - (a.actualNum || 0));
+      } else if (sortBy === 'region') {
+        rows.sort((a, b) => a.region.localeCompare(b.region, 'zh-CN'));
+      }
+
+      document.getElementById('count-prospects').textContent = appData.prospects.length;
+      const tbody = document.getElementById('prospects-tbody');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500">没有符合筛选条件的客户记录</td></tr>`;
+        return;
+      }
+
+      const badgeMap = {
+        'ING': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        '样品中': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        '已报价': 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        '冷启动': 'bg-slate-700/60 text-slate-300 border-slate-600',
+        '已拒绝': 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+      };
+
+      tbody.innerHTML = rows.map(p => `
+        <tr class="hover:bg-slate-900/50 transition align-top">
+          <td class="py-3 px-3 max-w-xs">
+            <div class="font-semibold text-white text-xs">${escapeHtml(p.name)}</div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${escapeHtml(p.bio)}</p>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap">
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[11px]">${escapeHtml(p.region)}</span>
+            <div class="text-slate-400 mt-1 text-[11px]">${escapeHtml(p.city)}</div>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap">
+            <div class="text-slate-200 font-medium">${escapeHtml(p.contact)}</div>
+            <div class="text-slate-400 text-[11px]">${escapeHtml(p.email)}</div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="text-slate-200">${escapeHtml(p.product)}</div>
+            <div class="text-amber-300 font-medium mt-1">${escapeHtml(p.volText)}</div>
+          </td>
+          <td class="py-3 px-3 max-w-[150px]">
+            <div class="text-slate-300">${escapeHtml(p.sample)}</div>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap">
+            <div class="text-slate-400">报价：${escapeHtml(p.quotePrice)}</div>
+            <div class="text-slate-400">折扣：<span class="${p.discount === '是' ? 'text-amber-300' : 'text-slate-400'}">${escapeHtml(p.discount)}</span></div>
+            <div class="text-emerald-400 font-semibold mt-0.5">实际：${escapeHtml(p.actualPrice)}</div>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full text-[11px] border ${badgeMap[p.status] || badgeMap['冷启动']}">${escapeHtml(p.status)}</span>
+          </td>
+          <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
+            <button onclick="openProspectModal('${p.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">编辑</button>
+            <button onclick="deleteProspect('${p.id}')" class="px-2 py-1 rounded bg-slate-900 hover:bg-rose-950 text-rose-400 border border-slate-800">删除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== 供货商表格渲染 ====================
+    function renderSuppliers() {
+      const q = document.getElementById('filter-s-search').value.trim().toLowerCase();
+      const cat = document.getElementById('filter-s-cat').value;
+      const sample = document.getElementById('filter-s-sample').value;
+      const sortBy = document.getElementById('sort-s-by').value;
+
+      let rows = appData.suppliers.filter(s => {
+        if (cat !== 'all' && s.category !== cat) return false;
+        if (sample !== 'all' && s.sampleStatus !== sample) return false;
+        if (q) {
+          const hay = `${s.name} ${s.location} ${s.contact} ${s.price} ${s.bio}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (sortBy === 'score_desc') {
+        rows.sort((a, b) => (b.score || 0) - (a.score || 0));
+      }
+
+      document.getElementById('count-suppliers').textContent = appData.suppliers.length;
+      const tbody = document.getElementById('suppliers-tbody');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">没有符合条件的供货商记录</td></tr>`;
+        return;
+      }
+
+      const catName = { tape: '舞台胶带', cable: 'XLR/DMX线材', power: '澳洲SAA电源线', rigging: '灯钩/安全绳' };
+
+      tbody.innerHTML = rows.map(s => `
+        <tr class="hover:bg-slate-900/50 transition align-top">
+          <td class="py-3 px-3 max-w-xs">
+            <div class="font-semibold text-white text-xs">${escapeHtml(s.name)}</div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${escapeHtml(s.bio)}</p>
+          </td>
+          <td class="py-3 px-3">
+            <div class="text-sky-300 font-medium">${escapeHtml(s.location)}</div>
+            <div class="text-slate-400 text-[11px] mt-1">${escapeHtml(s.contact)}</div>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap">
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[11px]">${catName[s.category] || s.category}</span>
+            <div class="text-slate-400 mt-1">MOQ：${escapeHtml(s.moq)}</div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="text-emerald-300 font-medium">${escapeHtml(s.price)}</div>
+          </td>
+          <td class="py-3 px-3">
+            <span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-800 text-amber-300 border border-slate-700">${escapeHtml(s.sampleStatus)}</span>
+            <div class="text-slate-400 text-[11px] mt-1">${escapeHtml(s.tracking)}</div>
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap">
+            ${s.score > 0
+              ? `<span class="text-amber-400 font-bold text-sm">${Number(s.score).toFixed(1)}</span> <span class="text-slate-500">/ 5.0</span>`
+              : `<span class="text-slate-500">待实测</span>`}
+          </td>
+          <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
+            <button onclick="openSupplierModal('${s.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">编辑</button>
+            <button onclick="deleteSupplier('${s.id}')" class="px-2 py-1 rounded bg-slate-900 hover:bg-rose-950 text-rose-400 border border-slate-800">删除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAll() {
+      document.getElementById('last-updated-text').textContent = appData.lastUpdated;
+      renderKPIs();
+      renderIngRadar();
+      renderProspects();
+      renderSuppliers();
+      renderMap();
+    }
+
+    // ==================== 交互与模态框逻辑 ====================
+    function switchMainTab(tab) {
+      activeMainTab = tab;
+      const pBtn = document.getElementById('tab-prospects');
+      const sBtn = document.getElementById('tab-suppliers');
+      const pPanel = document.getElementById('panel-prospects');
+      const sPanel = document.getElementById('panel-suppliers');
+      const addP = document.getElementById('btn-add-prospect');
+      const addS = document.getElementById('btn-add-supplier');
+
+      if (tab === 'prospects') {
+        pBtn.className = 'main-tab px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-600 text-white transition flex items-center gap-2';
+        sBtn.className = 'main-tab px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2';
+        pPanel.classList.remove('hidden');
+        sPanel.classList.add('hidden');
+        addP.classList.remove('hidden');
+        addS.classList.add('hidden');
+      } else {
+        sBtn.className = 'main-tab px-4 py-2 rounded-lg text-sm font-semibold bg-sky-600 text-white transition flex items-center gap-2';
+        pBtn.className = 'main-tab px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2';
+        sPanel.classList.remove('hidden');
+        pPanel.classList.add('hidden');
+        addS.classList.remove('hidden');
+        addP.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('tab-prospects').addEventListener('click', () => switchMainTab('prospects'));
+    document.getElementById('tab-suppliers').addEventListener('click', () => switchMainTab('suppliers'));
+
+    document.querySelectorAll('.cat-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.getAttribute('data-cat');
+        document.querySelectorAll('.cat-tab').forEach(b => {
+          b.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-white';
+        });
+        btn.className = 'cat-tab px-3 py-1.5 rounded-lg text-xs font-medium transition bg-emerald-600 text-white';
+        renderKPIs();
+        renderIngRadar();
+        renderMap();
+      });
+    });
+
+    ['filter-p-search', 'filter-p-region', 'filter-p-product', 'filter-p-status', 'sort-p-by'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderProspects);
+      document.getElementById(id).addEventListener('change', renderProspects);
+    });
+
+    ['filter-s-search', 'filter-s-cat', 'filter-s-sample', 'sort-s-by'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderSuppliers);
+      document.getElementById(id).addEventListener('change', renderSuppliers);
+    });
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // 客户弹窗
+    function openProspectModal(id = null) {
+      const p = id ? appData.prospects.find(x => x.id === id) : null;
+      document.getElementById('modal-prospect-title').textContent = p ? `编辑客户：${p.name}` : '新增潜在客户';
+      document.getElementById('p-id').value = p ? p.id : '';
+      document.getElementById('p-name').value = p ? p.name : '';
+      document.getElementById('p-status').value = p ? p.status : 'ING';
+      document.getElementById('p-region').value = p ? p.region : '北美';
+      document.getElementById('p-city').value = p ? p.city : '';
+      document.getElementById('p-contact').value = p ? p.contact : '';
+      document.getElementById('p-email').value = p ? p.email : '';
+      document.getElementById('p-category').value = p ? p.category : 'tape';
+      document.getElementById('p-product').value = p ? p.product : '';
+      document.getElementById('p-vol-num').value = p ? p.volNum : 0;
+      document.getElementById('p-vol-text').value = p ? p.volText : '';
+      document.getElementById('p-sample').value = p ? p.sample : '未安排';
+      document.getElementById('p-quote-price').value = p ? p.quotePrice : '';
+      document.getElementById('p-discount').value = p ? p.discount : '否';
+      document.getElementById('p-actual-num').value = p ? p.actualNum : 0;
+      document.getElementById('p-actual-price').value = p ? p.actualPrice : '';
+      document.getElementById('p-lat').value = (p && p.lat != null) ? p.lat : '';
+      document.getElementById('p-lng').value = (p && p.lng != null) ? p.lng : '';
+      document.getElementById('p-bio').value = p ? p.bio : '';
+      document.getElementById('modal-prospect').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-add-prospect').addEventListener('click', () => openProspectModal(null));
+
+    document.getElementById('form-prospect').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('p-id').value;
+      const latVal = parseFloat(document.getElementById('p-lat').value);
+      const lngVal = parseFloat(document.getElementById('p-lng').value);
+      const item = {
+        id: id || ('p-' + Date.now()),
+        name: document.getElementById('p-name').value.trim(),
+        status: document.getElementById('p-status').value,
+        region: document.getElementById('p-region').value,
+        city: document.getElementById('p-city').value.trim(),
+        contact: document.getElementById('p-contact').value.trim(),
+        email: document.getElementById('p-email').value.trim(),
+        category: document.getElementById('p-category').value,
+        product: document.getElementById('p-product').value.trim(),
+        volNum: Number(document.getElementById('p-vol-num').value) || 0,
+        volText: document.getElementById('p-vol-text').value.trim(),
+        sample: document.getElementById('p-sample').value.trim(),
+        quotePrice: document.getElementById('p-quote-price').value.trim(),
+        discount: document.getElementById('p-discount').value,
+        actualNum: Number(document.getElementById('p-actual-num').value) || 0,
+        actualPrice: document.getElementById('p-actual-price').value.trim(),
+        lat: isNaN(latVal) ? null : latVal,
+        lng: isNaN(lngVal) ? null : lngVal,
+        bio: document.getElementById('p-bio').value.trim()
+      };
+      if (id) {
+        const idx = appData.prospects.findIndex(x => x.id === id);
+        if (idx >= 0) appData.prospects[idx] = item;
+      } else {
+        appData.prospects.unshift(item);
+      }
+      saveState();
+      renderAll();
+      closeModal('modal-prospect');
+      showToast('客户信息已保存并同步地图与指标', 'success');
+    });
+
+    function deleteProspect(id) {
+      appData.prospects = appData.prospects.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('已删除客户记录', 'info');
+    }
+
+    // 供货商弹窗
+    function openSupplierModal(id = null) {
+      const s = id ? appData.suppliers.find(x => x.id === id) : null;
+      document.getElementById('modal-supplier-title').textContent = s ? `编辑供货商：${s.name}` : '新增供货商';
+      document.getElementById('s-id').value = s ? s.id : '';
+      document.getElementById('s-name').value = s ? s.name : '';
+      document.getElementById('s-location').value = s ? s.location : '';
+      document.getElementById('s-contact').value = s ? s.contact : '';
+      document.getElementById('s-category').value = s ? s.category : 'tape';
+      document.getElementById('s-price').value = s ? s.price : '';
+      document.getElementById('s-moq').value = s ? s.moq : '';
+      document.getElementById('s-sample-status').value = s ? s.sampleStatus : '未试样';
+      document.getElementById('s-tracking').value = s ? s.tracking : '';
+      document.getElementById('s-score').value = s ? s.score : 0;
+      document.getElementById('s-lat').value = (s && s.lat != null) ? s.lat : '';
+      document.getElementById('s-lng').value = (s && s.lng != null) ? s.lng : '';
+      document.getElementById('s-bio').value = s ? s.bio : '';
+      document.getElementById('modal-supplier').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-add-supplier').addEventListener('click', () => openSupplierModal(null));
+
+    document.getElementById('form-supplier').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('s-id').value;
+      const latVal = parseFloat(document.getElementById('s-lat').value);
+      const lngVal = parseFloat(document.getElementById('s-lng').value);
+      const item = {
+        id: id || ('s-' + Date.now()),
+        name: document.getElementById('s-name').value.trim(),
+        location: document.getElementById('s-location').value.trim(),
+        contact: document.getElementById('s-contact').value.trim(),
+        category: document.getElementById('s-category').value,
+        price: document.getElementById('s-price').value.trim(),
+        moq: document.getElementById('s-moq').value.trim(),
+        sampleStatus: document.getElementById('s-sample-status').value,
+        tracking: document.getElementById('s-tracking').value.trim(),
+        score: Number(document.getElementById('s-score').value) || 0,
+        lat: isNaN(latVal) ? null : latVal,
+        lng: isNaN(lngVal) ? null : lngVal,
+        bio: document.getElementById('s-bio').value.trim()
+      };
+      if (id) {
+        const idx = appData.suppliers.findIndex(x => x.id === id);
+        if (idx >= 0) appData.suppliers[idx] = item;
+      } else {
+        appData.suppliers.unshift(item);
+      }
+      saveState();
+      renderAll();
+      closeModal('modal-supplier');
+      showToast('供货商信息已保存', 'success');
+    });
+
+    function deleteSupplier(id) {
+      appData.suppliers = appData.suppliers.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('已删除供货商记录', 'info');
+    }
+
+    // 校准发信基数弹窗
+    document.getElementById('btn-edit-stats').addEventListener('click', () => {
+      const container = document.getElementById('stats-fields');
+      container.innerHTML = ['tape', 'cable', 'power'].map(cat => {
+        const st = appData.statsByCat[cat];
+        return `
+          <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+            <div class="font-semibold text-white">${escapeHtml(st.label)}</div>
+            <div class="grid grid-cols-5 gap-2">
+              <div><label class="text-slate-400">总发出</label><input data-cat="${cat}" data-key="totalSent" type="number" min="0" value="${st.totalSent}" class="w-full mt-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white"/></div>
+              <div><label class="text-slate-400">退信数</label><input data-cat="${cat}" data-key="bounced" type="number" min="0" value="${st.bounced}" class="w-full mt-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white"/></div>
+              <div><label class="text-slate-400">拒绝/退订</label><input data-cat="${cat}" data-key="rejected" type="number" min="0" value="${st.rejected}" class="w-full mt-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white"/></div>
+              <div><label class="text-slate-400">有效回复</label><input data-cat="${cat}" data-key="replied" type="number" min="0" value="${st.replied}" class="w-full mt-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white"/></div>
+              <div><label class="text-slate-400">ING项目</label><input data-cat="${cat}" data-key="ing" type="number" min="0" value="${st.ing}" class="w-full mt-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white"/></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('modal-stats').classList.remove('hidden');
+    });
+
+    document.getElementById('form-stats').addEventListener('submit', (e) => {
+      e.preventDefault();
+      document.querySelectorAll('#stats-fields input').forEach(inp => {
+        const c = inp.getAttribute('data-cat');
+        const k = inp.getAttribute('data-key');
+        appData.statsByCat[c][k] = Math.max(0, Number(inp.value) || 0);
+      });
+      saveState();
+      renderKPIs();
+      closeModal('modal-stats');
+      showToast('发信漏斗基数已更新', 'success');
+    });
+
+    // JSON 同步弹窗
+    document.getElementById('btn-sync-json').addEventListener('click', () => {
+      document.getElementById('sync-json-textarea').value = JSON.stringify(appData, null, 2);
+      document.getElementById('modal-sync').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-download-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已导出 data.json', 'success');
+    });
+
+    document.getElementById('btn-copy-json').addEventListener('click', () => {
+      const ta = document.getElementById('sync-json-textarea');
+      ta.select();
+      try {
+        navigator.clipboard ? navigator.clipboard.writeText(ta.value) : document.execCommand('copy');
+        showToast('已复制 JSON 到剪贴板', 'success');
+      } catch (err) {
+        document.execCommand('copy');
+        showToast('已复制 JSON 到剪贴板', 'success');
+      }
+    });
+
+    document.getElementById('btn-import-json').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(document.getElementById('sync-json-textarea').value);
+        if (!parsed.prospects || !parsed.suppliers || !parsed.statsByCat) {
+          showToast('JSON 结构缺少 prospects / suppliers / statsByCat', 'error');
+          return;
+        }
+        appData = parsed;
+        saveState();
+        renderAll();
+        closeModal('modal-sync');
+        showToast('已成功导入 JSON 并刷新看板', 'success');
+      } catch (err) {
+        showToast('JSON 格式解析失败，请检查语法', 'error');
+      }
+    });
+
+    document.getElementById('btn-reset-default').addEventListener('click', () => {
+      appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      saveState();
+      renderAll();
+      document.getElementById('sync-json-textarea').value = JSON.stringify(appData, null, 2);
+      showToast('已恢复初始基线数据', 'info');
+    });
+
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ==================== DDP 报价与毛利计算器 ====================
+    const FX_DEFAULTS = { CAD: 0.2142, USD: 0.1501, AUD: 0.2120, EUR: 0.1320 };
+    const CALC_PRESETS = {
+      haixiang75: { currency: 'CAD', rate: 0.2142, qty: 140, exw: 27.38, tax: 0, wt: 0.97, volWt: 0.41, freight: 28, quote: 17.90, local: 22.00 },
+      jerry75: { currency: 'CAD', rate: 0.2142, qty: 140, exw: 42.18, tax: 7, wt: 0.94, volWt: 0.35, freight: 28, quote: 17.90, local: 22.00 },
+      panda75: { currency: 'CAD', rate: 0.2142, qty: 500, exw: 31.51, tax: 0, wt: 1.04, volWt: 0.29, freight: 28, quote: 16.90, local: 22.00 },
+      nosya3m: { currency: 'CAD', rate: 0.2142, qty: 100, exw: 16.67, tax: 0, wt: 0.30, volWt: 0.16, freight: 46, quote: 9.13, local: 14.00 }
+    };
+
+    function applyCalcPreset(key) {
+      const p = CALC_PRESETS[key];
+      if (!p) return;
+      document.getElementById('calc-currency').value = p.currency;
+      document.getElementById('calc-rate').value = p.rate;
+      document.getElementById('calc-qty').value = p.qty;
+      document.getElementById('calc-exw').value = p.exw;
+      document.getElementById('calc-tax').value = p.tax;
+      document.getElementById('calc-wt').value = p.wt;
+      document.getElementById('calc-vol-wt').value = p.volWt;
+      document.getElementById('calc-freight-kg').value = p.freight;
+      document.getElementById('calc-quote').value = p.quote;
+      document.getElementById('calc-local').value = p.local;
+      updateDdpCalc();
+    }
+
+    function setFreightRate(val) {
+      document.getElementById('calc-freight-kg').value = val;
+      updateDdpCalc();
+    }
+
+    function updateDdpCalc() {
+      const cur = document.getElementById('calc-currency').value;
+      const rate = Math.max(0.0001, parseFloat(document.getElementById('calc-rate').value) || 0.2142);
+      const qty = Math.max(1, parseInt(document.getElementById('calc-qty').value, 10) || 1);
+      const exw = Math.max(0, parseFloat(document.getElementById('calc-exw').value) || 0);
+      const tax = Math.max(0, parseFloat(document.getElementById('calc-tax').value) || 0);
+      const wt = Math.max(0, parseFloat(document.getElementById('calc-wt').value) || 0);
+      const volWt = Math.max(0, parseFloat(document.getElementById('calc-vol-wt').value) || 0);
+      const freightKg = Math.max(0, parseFloat(document.getElementById('calc-freight-kg').value) || 0);
+      const quote = Math.max(0, parseFloat(document.getElementById('calc-quote').value) || 0);
+      const localP = Math.max(0, parseFloat(document.getElementById('calc-local').value) || 0);
+
+      const chargeWt = Math.max(wt, volWt);
+      const prodCny = exw * (1 + tax / 100);
+      const shipCny = chargeWt * freightKg;
+      const totalCny = prodCny + shipCny;
+      const totalCur = totalCny * rate;
+      const unitMarginCur = quote - totalCur;
+      const marginPct = quote > 0 ? (unitMarginCur / quote) * 100 : 0;
+      const saveCur = localP - quote;
+      const savePct = localP > 0 ? (saveCur / localP) * 100 : 0;
+
+      const orderRev = quote * qty;
+      const orderProfitCur = unitMarginCur * qty;
+      const orderProfitCny = orderProfitCur / rate;
+
+      document.getElementById('res-charge-wt').textContent = `${chargeWt.toFixed(2)} kg/件`;
+      document.getElementById('res-prod-cost').textContent = `¥${prodCny.toFixed(2)} (${cur} $${(prodCny * rate).toFixed(2)})`;
+      document.getElementById('res-ship-cost').textContent = `¥${shipCny.toFixed(2)} (${cur} $${(shipCny * rate).toFixed(2)})`;
+      document.getElementById('res-total-cost').textContent = `${cur} $${totalCur.toFixed(2)} (¥${totalCny.toFixed(2)})`;
+
+      const mEl = document.getElementById('res-unit-margin');
+      mEl.textContent = `${unitMarginCur >= 0 ? '+' : ''}${cur} $${unitMarginCur.toFixed(2)} (${marginPct.toFixed(1)}%)`;
+      mEl.className = unitMarginCur >= 0 ? 'text-emerald-400 font-bold text-sm' : 'text-rose-400 font-bold text-sm';
+
+      document.getElementById('res-client-save').textContent = localP > 0
+        ? `省 ${cur} $${saveCur.toFixed(2)}/件 (${savePct.toFixed(1)}%)`
+        : '-';
+      document.getElementById('res-order-rev').textContent = `${cur} $${orderRev.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('res-order-profit').textContent = `${cur} $${orderProfitCur.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (≈ ¥${Math.round(orderProfitCny).toLocaleString('en-US')})`;
+    }
+
+    document.getElementById('btn-ddp-calc').addEventListener('click', () => {
+      updateDdpCalc();
+      document.getElementById('modal-ddp-calc').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('calc-currency').addEventListener('change', (e) => {
+      const c = e.target.value;
+      if (FX_DEFAULTS[c]) document.getElementById('calc-rate').value = FX_DEFAULTS[c];
+      updateDdpCalc();
+    });
+
+    ['calc-rate', 'calc-qty', 'calc-exw', 'calc-tax', 'calc-wt', 'calc-vol-wt', 'calc-freight-kg', 'calc-quote', 'calc-local'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateDdpCalc);
+    });
+
+    // ==================== 启动 ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      appData = loadState();
+      if (window.lucide) lucide.createIcons();
+      checkAuth();
+    });
+  </script>
+</body>
+</html>
